@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs>
+<linearGradient id="dark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a5163"/><stop offset="1" stop-color="#161a26"/></linearGradient>
+<linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f6f9"/><stop offset=".5" stop-color="#c3c9d4"/><stop offset="1" stop-color="#8e96a6"/></linearGradient>
+<linearGradient id="screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6d5dfc"/><stop offset=".55" stop-color="#d9569b"/><stop offset="1" stop-color="#ffb347"/></linearGradient>
+<linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f86d9"/><stop offset="1" stop-color="#1d3f77"/></linearGradient>
+</defs><ellipse cx="200" cy="378" rx="130" ry="10" fill="#000" opacity=".08"/><rect x="75" y="80" width="250" height="170" rx="12" fill="url(#dark)" /><rect x="85" y="90" width="230" height="150" rx="4" fill="url(#screen)" /><path d="M45 258H355L338 282H62Z" fill="url(#metal)" /><rect x="170" y="258" width="60" height="7" rx="3" fill="#9aa2b1" /></svg>
