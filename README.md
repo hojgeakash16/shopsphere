@@ -26,3 +26,7 @@ copy them into that folder and point the product at the file (use a new migratio
       -c "UPDATE products SET image = '/images/products/my-phone.jpg' WHERE id = 5"
 
 Only use photos you took yourself or that are licensed for reuse.
+
+## Release v1.0.0
+
+Initial tagged release.
