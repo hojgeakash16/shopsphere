@@ -11,14 +11,19 @@
     "dev": "node --watch --env-file=.env src/index.js",
     "test": "node --test",
     "migrate": "node src/migrate.js",
-    "migrate:dev": "node --env-file=.env src/migrate.js"
+    "migrate:dev": "node --env-file=.env src/migrate.js",
+    "lint": "eslint ."
   },
   "dependencies": {
-    "express": "^5.1.0",
-    "pino": "^9.5.0",
     "@prometheus-io/client": "^0.16.1",
+    "bcryptjs": "^2.4.3",
+    "express": "^5.1.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.1",
-    "bcryptjs": "^2.4.3"
+    "pino": "^9.5.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0"
   }
 }
