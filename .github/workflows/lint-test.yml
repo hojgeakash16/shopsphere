@@ -1,0 +1,32 @@
+# Project Workflow for Linting and Testing
+
+name: Lint and Test
+
+on:
+    workflow_dispatch:
+
+jobs:
+    Lint-test:
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: services
+
+        steps:
+            - name: code checkout
+              uses: actions/checkout@v7
+              with:
+                  fetch-depth: 0
+
+            - name: setup node
+              uses: actions/setup-node@v7
+              with:
+                  node-version: 22
+                  cache: "npm"
+            - run: npm ci
+
+            - name: install dependencies
+              run: npm install
+
+            - name: run ESlint
+              run: npm run lint
