@@ -1,0 +1,303 @@
+name: shopsphere
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: shopsphere-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      SHOP_DB_PASSWORD: ${SHOP_DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - shopsphere-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: shopsphere-redis
+    networks:
+      - shopsphere-net
+    healthcheck: 
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  migrate-users:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+      target: migrate
+    command:
+      - "npm" 
+      - "run"
+      - "migrate"
+    environment:
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/users_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - shopsphere-net
+
+  migrate-products:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+      target: migrate
+    command:
+      - "npm" 
+      - "run"
+      - "migrate"
+    environment:
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/products_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - shopsphere-net
+
+  migrate-orders:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+      target: migrate
+    command:
+      - "npm"
+      - "run"
+      - "migrate"
+    environment:
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/orders_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - shopsphere-net
+
+  migrate-payments:
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+      target: migrate
+    command:
+      - "npm"
+      - "run"
+      - "migrate"
+    environment:
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/payments_db
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - shopsphere-net
+
+  user-service:
+    build:
+      context: ./services/user-service
+      dockerfile: Dockerfile
+    container_name: user-service
+    environment:
+      SERVICE_NAME: user-service
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/users_db
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      migrate-users:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shopsphere-net
+
+  product-service:
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+    container_name: product-service
+    environment:
+      SERVICE_NAME: product-service
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/products_db
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      migrate-products:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shopsphere-net
+
+  cart-service:
+    build:
+      context: ./services/cart-service
+      dockerfile: Dockerfile
+    container_name: cart-service
+    environment:
+      SERVICE_NAME: cart-service
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      PRODUCT_SERVICE_URL: http://product-service:3002
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3003/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shopsphere-net
+
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: order-service
+    environment:
+      SERVICE_NAME: order-service
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/orders_db
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      CART_SERVICE_URL: http://cart-service:3003
+      PRODUCT_SERVICE_URL: http://product-service:3002
+      PAYMENT_SERVICE_URL: http://payment-service:3005
+    depends_on:
+      migrate-orders:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3004/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shopsphere-net
+
+  payment-service:
+    build:
+      context: ./services/payment-service
+      dockerfile: Dockerfile
+    container_name: payment-service
+    environment:
+      SERVICE_NAME: payment-service
+      DATABASE_URL: postgresql://shop:${SHOP_DB_PASSWORD}@postgres:5432/payments_db
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+    depends_on:
+      migrate-payments:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3005/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shopsphere-net
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: notification-service
+    environment:
+      SERVICE_NAME: notification-service
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3006/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - shopsphere-net
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    environment:
+      SERVICE_NAME: api-gateway
+      USER_SERVICE_URL: http://user-service:3001
+      PRODUCT_SERVICE_URL: http://product-service:3002
+      CART_SERVICE_URL: http://cart-service:3003
+      ORDER_SERVICE_URL: http://order-service:3004
+      TRUST_PROXY: "1"
+    depends_on:
+      user-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      cart-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8080/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    networks:
+      - shopsphere-net
+
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: shopsphere-frontend
+    environment:
+      API_GATEWAY_URL: http://api-gateway:8080
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    ports:
+      - "80:80"
+    networks:
+      - shopsphere-net
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  shopsphere-net:
+    driver: bridge
+
+  
+
+
+    
