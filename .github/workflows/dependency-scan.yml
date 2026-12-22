@@ -1,0 +1,62 @@
+# Workflow for scanning dependencies for vulnerabilities
+
+name: Dependency Scan
+
+on:
+  workflow_dispatch:
+
+jobs:
+  dependency-scan:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - services/user-service
+          - services/order-service
+          - services/payment-service
+          - services/product-service
+          - services/cart-service
+          - services/notification-service
+          - services/api-gateway
+
+    steps:
+      - name: Code checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ matrix.service }}
+        run: npm ci --omit=dev
+
+      - name: npm audit
+        working-directory: ${{ matrix.service }}
+        run: npm audit --audit-level=high
+
+      - name: npm audit fix
+        working-directory: ${{ matrix.service }}
+        run: npm audit fix --force
+
+      - name: trivy vulnerability scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+            scan-type: 'fs'
+            scan-dir: './services/${{ matrix.service }}'
+            format: 'table'
+            severity: 'CRITICAL,HIGH'
+            exit-code: '1'
+
+      - name: Upload Test results
+        uses: actions/upload-artifact@master
+        with:
+            name: Depcheck report
+            path: ${{github.workspace}}/reports
