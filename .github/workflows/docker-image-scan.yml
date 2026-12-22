@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         service:
-          - ./frontend
+          - frontend
           - services/user-service
           - services/order-service
           - services/payment-service
@@ -53,5 +53,6 @@ jobs:
         with:
           image-ref: ${{ vars.DOCKER_USERNAME }}/${{ matrix.service }}:sha-${{ steps.sha.outputs.value }}
           format: table
+          severity: CRITICAL,HIGH
           exit-code: '1'
-          ignore-unfixed: true
+          ignore-unfixed: false
