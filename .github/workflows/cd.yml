@@ -44,6 +44,13 @@ jobs:
           curl --retry 20 --retry-delay 3 --retry-connrefused -fsS http://localhost:8080/ready
           curl -fsSI http://localhost/ | head -n 1
 
+      - name: Collect migration and DB logs on failure
+        if: failure()
+        shell: bash
+        run: |
+            docker compose ps -a
+            docker compose logs migrate-users migrate-orders migrate-products migrate-payments postgres --tail=80
+      
       - name: Collect logs on failure
         if: failure()
         shell: bash
