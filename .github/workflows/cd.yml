@@ -49,9 +49,14 @@ jobs:
           curl --retry 20 --retry-delay 3 --retry-connrefused -fsS http://localhost:8080/ready
           curl -fsSI http://localhost/ | head -n 1
 
-      - name: Collect migration and DB logs on failure
+      - name: Debug migrations on fresh runner
         if: failure()
         shell: bash
         run: |
           docker compose ps -a
-          docker compose logs migrate-users migrate-orders migrate-products migrate-payments postgres --tail=80
+          echo "=== postgres ==="
+          docker compose logs postgres --tail=50 || true
+          for svc in migrate-users migrate-orders migrate-products migrate-payments; do
+            echo "=== $svc ==="
+            docker compose logs "$svc" --tail=50 || true
+          done
