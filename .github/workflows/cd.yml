@@ -23,11 +23,16 @@ jobs:
           INTERNAL_API_KEY=${{ secrets.INTERNAL_API_KEY }}
           EOF
 
-      - name: Validate compose config
+      - name: Validate compose config and DB env wiring
         shell: bash
         run: |
           set -euo pipefail
+          test -n "${{ secrets.SHOP_DB_PASSWORD }}"
+          test -n "${{ secrets.POSTGRES_PASSWORD }}"
+          test -n "${{ secrets.JWT_SECRET }}"
+          test -n "${{ secrets.INTERNAL_API_KEY }}"
           docker compose config -q
+          docker compose config | grep -E 'DATABASE_URL:|SHOP_DB_PASSWORD:' | sed -E 's#(://[^:]+:)[^@]+(@)#\1***\2#'
 
       - name: Build and start stack
         shell: bash
@@ -48,12 +53,5 @@ jobs:
         if: failure()
         shell: bash
         run: |
-            docker compose ps -a
-            docker compose logs migrate-users migrate-orders migrate-products migrate-payments postgres --tail=80
-      
-      - name: Collect logs on failure
-        if: failure()
-        shell: bash
-        run: |
           docker compose ps -a
-          docker compose logs --tail=80
+          docker compose logs migrate-users migrate-orders migrate-products migrate-payments postgres --tail=80
