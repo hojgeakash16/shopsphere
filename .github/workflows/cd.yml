@@ -1,0 +1,18 @@
+# Workflow for cd 
+
+name: CD
+
+on:
+    workflow_dispatch:
+
+jobs:
+    deployment:
+        runs-on: ubuntu-latest
+
+        steps:
+        - name: code checkout
+          uses: actions/checkout@v7
+
+        - name: running the container
+          run: docker compose up -d -build
+               docker compose ps
