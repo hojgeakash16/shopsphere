@@ -3,7 +3,7 @@
 name: push docker image
 
 on:
-    workflow_dispatch:
+    workflow_call:
 
 jobs:
     push-docker-image:
