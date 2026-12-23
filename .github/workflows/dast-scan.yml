@@ -13,14 +13,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Code checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Start the application
+        env:
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          SHOP_DB_PASSWORD: ${{ secrets.SHOP_DB_PASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          INTERNAL_API_KEY: ${{ secrets.INTERNAL_API_KEY }}
         run: |
           docker compose config
           if ! docker compose up -d --build; then
             docker compose ps -a
-            docker compose logs --tail=200 postgres shopsphere-db
+            docker compose logs --tail=200 postgres
             exit 1
           fi
 
@@ -38,7 +43,7 @@ jobs:
             sleep 5
           done
           echo "Application failed to start"
-          docker compose logs
+          docker compose logs --tail=200 postgres api-gateway frontend
           exit 1
 
       - name: OWASP scan
