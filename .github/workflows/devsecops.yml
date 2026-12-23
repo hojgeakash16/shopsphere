@@ -1,0 +1,58 @@
+# This is the workflow for devsecops pipeline
+
+name: devsecops
+
+on:
+    pull_request:
+        branches:
+            - main
+
+    push:
+        branches:
+            - main
+        
+permissions:
+    contents: read
+    security-events: write
+    issues: write
+
+jobs:
+    secret-scanning:
+        secrets: inherit
+        uses: ./.github/workflows/secret-scanning.yml
+
+    linting-test:
+        needs: secret-scanning
+        uses: ./.github/workflows/lint-test.yml
+
+    SAST-Scanning:
+        needs: linting-test
+        secrets: inherit
+        uses: ./.github/workflows/sonar-scan.yml
+
+    dependency-scanning:
+        needs: linting-test
+        uses: ./.github/workflows/dependency-scan.yml
+
+    trivy-image-scanning:
+        needs: dependency-scanning
+        secrets: inherit
+        uses: ./.github/workflows/docker-image-scan.yml
+
+    image-push:
+        needs: trivy-image-scanning
+        secrets: inherit
+        uses: ./.github/workflows/docker-push-image.yml
+
+    app-deployment:
+        needs: image-push
+        secrets: inherit
+        uses: ./.github/workflows/cd.yml
+
+    DAST-Scanning:
+        needs: app-deployment
+        secrets: inherit
+        uses: ./.github/workflows/dast-scan.yml
+
+
+    
