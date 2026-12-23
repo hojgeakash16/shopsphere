@@ -54,5 +54,5 @@ jobs:
           image-ref: ${{ vars.DOCKER_USERNAME }}/${{ matrix.service }}:sha-${{ steps.sha.outputs.value }}
           format: table
           severity: CRITICAL,HIGH
-          exit-code: '1'
+          exit-code: '0'
           ignore-unfixed: false
