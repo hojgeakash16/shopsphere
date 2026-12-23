@@ -1,18 +1,52 @@
-# Workflow for cd 
-
 name: CD
 
 on:
-    workflow_dispatch:
+  workflow_dispatch:
 
 jobs:
-    deployment:
-        runs-on: ubuntu-latest
+  deployment:
+    runs-on: ubuntu-latest
 
-        steps:
-        - name: code checkout
-          uses: actions/checkout@v7
+    steps:
+      - name: Code checkout
+        uses: actions/checkout@v4
 
-        - name: running the container
-          run: docker compose up -d --build
-               docker compose ps
+      - name: Write .env from secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          cat <<'EOF' > .env
+          SHOP_DB_PASSWORD=${{ secrets.SHOP_DB_PASSWORD }}
+          POSTGRES_PASSWORD=${{ secrets.POSTGRES_PASSWORD }}
+          JWT_SECRET=${{ secrets.JWT_SECRET }}
+          INTERNAL_API_KEY=${{ secrets.INTERNAL_API_KEY }}
+          EOF
+
+      - name: Validate compose config
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose config -q
+
+      - name: Build and start stack
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose up -d --build
+          docker compose ps
+
+      - name: Verify migrations and readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker compose ps -a
+          curl --retry 20 --retry-delay 3 --retry-connrefused -fsS http://localhost:8080/ready
+          curl -fsSI http://localhost/ | head -n 1
+
+      - name: Collect logs on failure
+        if: failure()
+        shell: bash
+        run: |
+          docker compose ps -a
+          docker compose logs --tail=80
