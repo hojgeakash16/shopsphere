@@ -41,13 +41,39 @@ jobs:
           docker compose up -d --build
           docker compose ps
 
+      
       - name: Verify migrations and readiness
         shell: bash
         run: |
           set -euo pipefail
+
           docker compose ps -a
-          curl --retry 20 --retry-delay 3 --retry-connrefused -fsS http://localhost:8080/ready
-          curl -fsSI http://localhost/ | head -n 1
+
+          echo "Checking API Gateway readiness..."
+
+          curl --retry 20 \
+               --retry-delay 3 \
+               --retry-connrefused \
+               --retry-all-errors \
+               --max-time 10 \
+               -fsS http://localhost:8080/ready
+
+          echo ""
+          echo "API Gateway is ready!"
+
+          echo "Checking frontend availability..."
+
+          curl --retry 20 \
+               --retry-delay 3 \
+               --retry-connrefused \
+               --retry-all-errors \
+               --max-time 10 \
+               -fsS -o /dev/null \
+               -w "Frontend HTTP Status: %{http_code}\n" \
+               http://localhost/
+
+          echo "Frontend is ready!"
+
 
       - name: Debug migrations on fresh runner
         if: failure()
